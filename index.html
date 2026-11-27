@@ -360,9 +360,16 @@ footer{text-align:center;font-size:12.5px;color:var(--ink3);padding:26px 0 8px;l
 .ysep::before,.ysep::after{content:"";height:1px;background:var(--line);flex:1}
 .ysep-txt{font-size:13px;font-weight:700;letter-spacing:1.5px;white-space:nowrap}
 .ysep-txt b{color:var(--brand);font-size:14px}
+/* 触摸设备：工具栏展开后「工具」按钮需保持可点，且不与首行按钮重叠 */
+.is-touch #barTrigger{z-index:61}
+.is-touch .bar-in{padding-top:40px}
 @media (max-width:760px){
- .ynav{padding-right:8px;margin-right:3px}
- .ynav button{padding:0 11px;height:30px;font-size:13px}
+ /* 年份吸附在月份栏最左，月份在其右侧横向滑动 */
+ .ynav{position:sticky;left:-12px;z-index:3;background:#fff;padding:0 8px 0 12px;margin-right:2px;
+   border-right:none;box-shadow:8px 0 10px -9px rgba(16,32,48,.45)}
+ .ynav button{padding:0 9px;height:30px;font-size:12.5px}
+ /* 年份按钮用品牌红区分于月份的深蓝选中态 */
+ .ynav button.on{background:var(--brand2);border-color:var(--brand2)}
  .ysep{margin-top:22px;gap:10px}
 }
 </style>
@@ -370,8 +377,7 @@ footer{text-align:center;font-size:12.5px;color:var(--ink3);padding:26px 0 8px;l
 <body>
 <div class="bar-trigger" id="barTrigger">工具 ▴</div>
 <div class="bar autohide"><div class="bar-in">
-  <div class="ynav"><button data-y="2026">2026</button><button data-y="2027">2027</button></div>
-  <div class="mnav"><button data-m="1">1月</button><button data-m="2">2月</button><button data-m="3">3月</button><button data-m="4">4月</button><button data-m="5">5月</button><button data-m="6">6月</button><button data-m="7">7月</button><button data-m="8">8月</button><button data-m="9">9月</button><button data-m="10">10月</button><button data-m="11">11月</button><button data-m="12">12月</button></div>
+  <div class="mnav"><div class="ynav"><button data-y="2026">2026</button><button data-y="2027">2027</button></div><button data-m="1">1月</button><button data-m="2">2月</button><button data-m="3">3月</button><button data-m="4">4月</button><button data-m="5">5月</button><button data-m="6">6月</button><button data-m="7">7月</button><button data-m="8">8月</button><button data-m="9">9月</button><button data-m="10">10月</button><button data-m="11">11月</button><button data-m="12">12月</button></div>
   <div class="tools">
     <div class="search"><input id="q" placeholder="搜索品种或事项（跨 2026–2027），如 期转现 / 仓单注销 / 2707" autocomplete="off">
       <span class="cnt" id="qcnt"></span></div>
@@ -827,22 +833,45 @@ footer{text-align:center;font-size:12.5px;color:var(--ink3);padding:26px 0 8px;l
 
   var curY = todayCell ? +todayCell.closest('.yblock').dataset.year : YEARS[YEARS.length-1];
 
+  // 桌面端工具栏是浮层：给两个标题区留出等高的上内边距，唤出时不遮标题
+  // （手机端工具栏默认收起，加了会显得头部过空，故不处理）
+  function fitHero(){
+    var h = (bar.offsetHeight || 0) + 28;
+    $$('.hero').forEach(function(el){ el.style.paddingTop = h + 'px'; });
+  }
+
   // ---------- 工具条显隐 ----------
   var bar=$('.bar'), trig=$('#barTrigger');
+  // 触摸设备没有真正的 hover：禁用"鼠标靠近顶部自动展开"，
+  // 否则 tap 产生的模拟 mousemove 会先展开、紧接着 click 又把它关掉。
+  var canHover = window.matchMedia && window.matchMedia('(hover:hover) and (pointer:fine)').matches;
+  if(!canHover) document.documentElement.classList.add('is-touch');
   var hideT=null, nearT=null;
   function showBar(){clearTimeout(hideT);bar.classList.add('show');trig.classList.add('open');}
   function hideBar(){clearTimeout(hideT);bar.classList.remove('show');trig.classList.remove('open');}
   function scheduleHide(){clearTimeout(hideT);hideT=setTimeout(hideBar,1600);}
   document.addEventListener('mousemove',function(e){
+    if(!canHover) return;
     if(e.clientY<110){showBar();clearTimeout(nearT);
       nearT=setTimeout(function(){if(!bar.matches(':hover')) scheduleHide();},1900);}
   });
-  bar.addEventListener('mouseenter',showBar);
-  bar.addEventListener('mouseleave',scheduleHide);
-  trig.addEventListener('mouseenter',showBar);
-  trig.addEventListener('mouseleave',scheduleHide);
-  trig.addEventListener('click',function(){
+  // 触摸设备会补发 mouseenter：若也绑定，tap 会先展开、随后 click 又立刻收起
+  if(canHover){
+    bar.addEventListener('mouseenter',showBar);
+    bar.addEventListener('mouseleave',scheduleHide);
+    trig.addEventListener('mouseenter',showBar);
+    trig.addEventListener('mouseleave',scheduleHide);
+  }
+  if(canHover){ fitHero(); window.addEventListener('resize',fitHero); }
+  trig.addEventListener('click',function(e){
+    e.stopPropagation();
     if(bar.classList.contains('show')) hideBar(); else showBar();
+  });
+  // 触摸端：点日历空白处收起工具栏
+  document.addEventListener('click',function(e){
+    if(!bar.classList.contains('show')) return;
+    if(bar.contains(e.target)||trig.contains(e.target)) return;
+    hideBar();
   });
 
   // ---------- 年份 / 月份导航 ----------
